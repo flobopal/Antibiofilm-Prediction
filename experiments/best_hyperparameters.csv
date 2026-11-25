@@ -1,0 +1,14 @@
+,log2_embed_size,num_layers,log2_layer_0,activation_1,log2_layer_1,activation_2,log2_layer_2,activation_3,final_activation,elu_alpha,dropout,lr,epochs,scheduler,schel_t_max_mod,shchel_eta_min,log2_layer_3,activation_4,schel_gamma,log2_layer_4,activation_5,log2_layer_5,activation_6,log2_layer_6,activation_7,log2_layer_7,activation_8,schel_step_size
+Full Model,10,3,5,leaky_relu,4,tanh,3,tanh,elu,0.10797061593103424,0.28105987322261655,5.270786745050085e-05,10,cosine,4,0.001,,,,,,,,,,,,
+Only Molformer,7,4,12,leaky_relu,2,gelu,6,identity,gelu,,0.4370926081980786,0.0013006852178263214,9,cosine,0,0.0,8,gelu,,,,,,,,,,
+Only Molecular Descriptors,8,1,7,relu,,,,,identity,,0.1232787512025156,0.00826060533223491,10,exponential,,,,,0.9191111257696735,,,,,,,,,
+Without FiLM,,1,8,identity,,,,,sigmoid,,0.4577739711330983,0.000614101700650807,10,cosine,2,1e-05,,,,,,,,,,,,
+Without species information,,2,9,sigmoid,14,sigmoid,,,gelu,,0.05647181274883753,0.0007568134647001164,10,none,,,,,,,,,,,,,,
+MLP Staphylococcus aureus,,4,12,gelu,3,gelu,8,elu,identity,,0.40748094892978276,0.00015639494289953256,9,exponential,,,12,tanh,0.9892384841439331,,,,,,,,,
+MLP Salmonella enterica,,8,13,gelu,6,leaky_relu,4,elu,elu,0.1696589445160864,0.07535979282453545,0.0007102042743504678,10,none,,,4,sigmoid,,4,sigmoid,10,gelu,4,gelu,11,elu,
+MLP Escherichia coli,,3,11,relu,9,sigmoid,6,gelu,elu,1.2260846925110562,0.258046788201864,9.124568200302557e-05,10,none,,,,,,,,,,,,,,
+MLP Mycolicibacterium smegmatis,,2,10,leaky_relu,5,tanh,,,identity,,0.21601575672994477,0.000717434317887918,8,step,,,,,0.6583992036770282,,,,,,,,,30
+MLP Streptococcus mutans,,3,4,identity,2,sigmoid,9,relu,tanh,,0.05318596336827042,0.00021367562821744882,10,none,,,,,,,,,,,,,,
+MLP Raoultella planticola,,3,14,relu,14,elu,11,sigmoid,sigmoid,,0.00038072251614859956,0.0005267553479609757,10,exponential,,,,,0.9530361092132124,,,,,,,,,
+MLP Bacillus subtilis,,3,4,tanh,12,elu,14,leaky_relu,sigmoid,,0.21977132019288684,0.0004304476467734025,10,step,,,,,0.6321399564832341,,,,,,,,,15
+MLP Pseudoalteromonas ulvae,,7,9,gelu,4,relu,6,sigmoid,sigmoid,,0.23107798699562618,2.2958303197368677e-05,10,cosine,3,0.001,12,gelu,,11,leaky_relu,10,gelu,13,sigmoid,,,
