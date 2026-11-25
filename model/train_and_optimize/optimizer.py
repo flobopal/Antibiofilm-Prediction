@@ -4,6 +4,7 @@ import optuna
 import pandas as pd
 import torch
 import gc
+from model.aditive_model import AdditiveModel
 from model.decoder import FeedForwardNetwork, FeedForwardNetworkParams
 from model.full_model import FullModel
 from model.interaction import MoleculeOrganismInteractionParams
@@ -256,6 +257,64 @@ class FeedForwardObjective(Objective):
                 last_activation_params=model_kwargs["last_activation_params"]
             )
             return FeedForwardNetwork.from_params(params)
+        return _model_factory
+
+class AdditiveObjective(Objective):
+    
+    def suggest_params(self, trial: optuna.Trial) -> dict:
+        num_layers = trial.suggest_int("num_layers", 1, 6)
+        hidden_dims = []
+        activations = []
+        for layer_index in range(num_layers):
+            hidden_dims.append(
+                2**trial.suggest_int(f"log2_layer_{layer_index}", 2, 12)
+            )
+            activations.append(
+                trial.suggest_categorical(
+                    f"activation_{layer_index+1}",
+                    list_names()
+                )
+            )
+        activations.append(trial.suggest_categorical("final_activation", list_names()))
+        if activations[-1] == 'elu':
+            last_activation_params = {
+                "alpha": trial.suggest_float("elu_alpha", 0.1, 2)
+            }
+        elif activations[-1] == 'leaky_relu':
+            last_activation_params = {
+                "negative_slope": trial.suggest_float("lRelu_slope", 1e-3, 0.3, log=True)
+            }
+        else:
+            last_activation_params = None
+        dropout = trial.suggest_float('dropout', 0, 0.5)
+        lr = trial.suggest_float('lr', 1e-5, 1e-2, log=True)
+        num_epochs = 2**trial.suggest_int('epochs', 6, 10)
+        scheduler_name = trial.suggest_categorical(
+            "scheduler",
+            ['step', 'exponential', 'cosine', 'none']
+        )
+        scheduler_kwargs = suggest_scheduler_kwargs(scheduler_name, num_epochs, trial)
+
+        return dict(
+            hidden_dims=hidden_dims,
+            activations=activations,
+            dropout=dropout,
+            lr=lr,
+            num_epochs=num_epochs,
+            scheduler_name=scheduler_name,
+            scheduler_kwargs=scheduler_kwargs,
+            last_activation_params=last_activation_params
+        )
+
+    def model_factory(self, **model_kwargs) -> Callable[[int, int], torch.nn.Module]:
+        def _model_factory(mol_input_dim: int, org_input_dim: int) -> torch.nn.Module:
+            return AdditiveModel(
+                input_dim=mol_input_dim,
+                n_organisms=org_input_dim,
+                layer_dims=model_kwargs["hidden_dims"],
+                activations=model_kwargs["activations"],
+                dropout=model_kwargs["dropout"]
+            )
         return _model_factory
 
 
