@@ -38,19 +38,19 @@ class AdditiveModel(nn.Module):
         #Add output layer
         layers.append(get_activation(activations[-1], last_activation_params))
         layers.append(nn.Dropout(dropout))
-        layers.append(last_layer:=nn.Linear(dim, n_organisms))
+        layers.append(last_layer:=nn.Linear(dim, 1))
         nn.init.constant_(last_layer.bias, 6.0)
         self.model = nn.Sequential(*layers)
 
         #Species Linear layer
         self.species_bias = nn.Linear(n_organisms, 1, bias=False)
-        nn.init.zeros__(self.species_bias.weight)
+        nn.init.zeros_(self.species_bias.weight)
 
 
     def forward(self, Xd, Xp):
         x = self.model(Xd)
         x += self.species_bias(Xp)
-        return x
+        return x.squeeze(-1)
 
     def save(self, path: str):
         data = self.args | {"state_dict": self.state_dict()}
