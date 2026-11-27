@@ -15,8 +15,8 @@ if os.path.exists(current_path / "best_parameters_xgb.json"):
     with open(current_path / "best_parameters_xgb.json", "r") as file:
         best_parameters.update(json.load(file))
 
-if os.path.exists(current_path / "predictions_xgb.csv"):
-    results = pd.read_csv(current_path / "predictions_xgb.csv")
+if os.path.exists(current_path / "xgb_predictions.csv"):
+    results = pd.read_csv(current_path / "xgb_predictions.csv")
 
 for partition in range(10):
     if len(best_parameters) > partition:
@@ -55,6 +55,6 @@ for partition in range(10):
         results, dataset_test[["split_number", "target_organism", "curated_smiles", "real_pIC50", "pred_pIC50"]]
     ])
 
-    results.to_csv(current_path / "predictions_xgb.csv")
+    results.to_csv(current_path / "xgb_predictions.csv")
     with open(current_path / "best_parameters_xgb.json", "w") as file:
         json.dump(best_parameters, file, indent=1)

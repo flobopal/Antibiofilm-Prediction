@@ -18,8 +18,8 @@ if os.path.exists(current_path / "best_parameters_svm.json"):
     with open(current_path / "best_parameters_svm.json", "r") as file:
         best_parameters.extend(json.load(file))
 
-if os.path.exists(current_path / "predictions_svm.csv"):
-    results = pd.read_csv(current_path / "predictions_svm.csv")
+if os.path.exists(current_path / "svm_predictions.csv"):
+    results = pd.read_csv(current_path / "svm_predictions.csv")
 
 for partition in range(10):
     if len(best_parameters) > partition:
@@ -64,6 +64,6 @@ for partition in range(10):
         results, test[["split_number", "target_organism", "curated_smiles", "real_pIC50", "pred_pIC50"]]
     ])
 
-    results.to_csv(current_path / "predictions_svm.csv")
+    results.to_csv(current_path / "svm_predictions.csv")
     with open(current_path / "best_parameters_svm.json", "w") as file:
         json.dump(best_parameters, file, indent=1)
