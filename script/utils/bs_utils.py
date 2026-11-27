@@ -22,19 +22,20 @@ def data_load(partition = 0, split="compound"):
 
     return dataset_train, dataset_test
 
-def get_preprocessor(dataset: pd.DataFrame):
+def get_preprocessor(dataset: pd.DataFrame, include_species = True):
 
     molformer_columns = dataset.columns[5:773].to_list()
     descriptors_columns = dataset.columns[773:905].to_list()
     fingerprints_columns = dataset.columns[905:-8].to_list()
-    species_columns = dataset.columns[-8:].to_list()
-    return ColumnTransformer(
-        transformers=[
-            ("molformer", "passthrough", molformer_columns),
-            ("descriptors", StandardScaler(), descriptors_columns),
-            ("fingerprints", "passthrough", fingerprints_columns),
-            ("species", "passthrough", species_columns)
-    ])
+    transformers=[
+        ("molformer", "passthrough", molformer_columns),
+        ("descriptors", StandardScaler(), descriptors_columns),
+        ("fingerprints", "passthrough", fingerprints_columns)
+    ]
+    if include_species:
+        species_columns = dataset.columns[-8:].to_list()
+        transformers.append(("species", "passthrough", species_columns))
+    return ColumnTransformer(transformers=transformers)
 
 class GridSearchOOF:
 
