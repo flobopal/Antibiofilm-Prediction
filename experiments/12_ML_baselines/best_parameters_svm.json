@@ -1,0 +1,82 @@
+[
+ {
+  "preprocessor__transformer_weights": {
+   "species": 30
+  },
+  "svr__C": 10,
+  "svr__epsilon": 0.05,
+  "svr__gamma": 0.001
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 10
+  },
+  "svr__C": 1,
+  "svr__epsilon": 0.2,
+  "svr__gamma": "scale"
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 1
+  },
+  "svr__C": 1,
+  "svr__epsilon": 0.05,
+  "svr__gamma": "scale"
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 30
+  },
+  "svr__C": 100,
+  "svr__epsilon": 0.05,
+  "svr__gamma": 0.01
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 10
+  },
+  "svr__C": 10,
+  "svr__epsilon": 0.2,
+  "svr__gamma": "scale"
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 10
+  },
+  "svr__C": 100,
+  "svr__epsilon": 0.5,
+  "svr__gamma": 0.001
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 1
+  },
+  "svr__C": 10,
+  "svr__epsilon": 0.1,
+  "svr__gamma": 0.001
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 10
+  },
+  "svr__C": 100,
+  "svr__epsilon": 0.5,
+  "svr__gamma": 0.0001
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 1
+  },
+  "svr__C": 0.1,
+  "svr__epsilon": 0.2,
+  "svr__gamma": 0.01
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 10
+  },
+  "svr__C": 0.1,
+  "svr__epsilon": 0.5,
+  "svr__gamma": "scale"
+ }
+]

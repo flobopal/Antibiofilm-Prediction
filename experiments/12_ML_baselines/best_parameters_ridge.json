@@ -1,0 +1,62 @@
+[
+ {
+  "preprocessor__transformer_weights": {
+   "species": 30
+  },
+  "ridge__alpha": 39810.71705534969
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 10
+  },
+  "ridge__alpha": 63095.73444801943
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 100
+  },
+  "ridge__alpha": 39810.71705534969
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 30
+  },
+  "ridge__alpha": 25118.864315095823
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 100
+  },
+  "ridge__alpha": 100000.0
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 100
+  },
+  "ridge__alpha": 39810.71705534969
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 10
+  },
+  "ridge__alpha": 39810.71705534969
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 10
+  },
+  "ridge__alpha": 398.1071705534977
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 30
+  },
+  "ridge__alpha": 25118.864315095823
+ },
+ {
+  "preprocessor__transformer_weights": {
+   "species": 0.1
+  },
+  "ridge__alpha": 63095.73444801943
+ }
+]
