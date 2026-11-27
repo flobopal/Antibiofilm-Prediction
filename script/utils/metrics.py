@@ -109,7 +109,7 @@ def evaluate(
         kwargs['sample_weight'] = to_cpu(sample_weight)
     return metric_func(*args, **kwargs)
 
-def macro_r2(y_true, y_pred, species):
+def macro_r2(y_true, y_pred, species, sample_weight = None):
     y_true = numpy.asarray(y_true)
     y_pred = numpy.asarray(y_pred)
     species = numpy.asarray(species)
@@ -117,7 +117,8 @@ def macro_r2(y_true, y_pred, species):
     return numpy.mean([
         r2_score(
             y_true[species == s],
-            y_pred[species == s]
+            y_pred[species == s],
+            sample_weight=None if sample_weight is None else sample_weight[species == s]
         )
         for s in numpy.unique(species)
     ])
