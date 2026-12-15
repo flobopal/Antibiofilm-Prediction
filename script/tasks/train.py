@@ -182,3 +182,5 @@ def train_model(
             tqdm_bar.set_postfix({
             "train_loss": f"{train_loss:.4f}",
         })
+
+    return model
