@@ -3,19 +3,21 @@
 import os
 import sys
 from dataclasses import dataclass
-from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
 import xgboost as xgb
-from sklearn.metrics import root_mean_squared_error, r2_score
+from sklearn.metrics import r2_score
 from sklearn.model_selection import ParameterGrid
 from sklearn.preprocessing import StandardScaler
 
 sys.path.append(os.getcwd())
 
 from script.utils.data_load import get_features_array
+from script.utils.metrics import max_rmse
+from script.utils.weights import organism_loss_weights
 
 
 # Each phase retains the winning parameters from all preceding phases.
@@ -45,6 +47,8 @@ class StagedSearchResult:
     normalizer_: StandardScaler | None = None
     normalizer_start: int | None = None
     normalizer_end: int | None = None
+    metric: str = "r2"
+    balance_organisms: bool = False
 
     def predict(self, features: np.ndarray) -> np.ndarray:
         features = np.asarray(features, dtype=np.float64).copy()
@@ -66,12 +70,32 @@ def fit_xgb_by_folds(
     normalize_features: bool = False,
     normalizer_start: int | None = None,
     normalizer_end: int | None = None,
+    metric: Literal["r2", "max_rmse"] = "r2",
+    organism_column: str | None = None,
+    balance_organisms: bool = False,
 ) -> StagedSearchResult:
+    """Tune using mean fold R² (maximize) or pooled OOF max_rmse (minimize).
 
+    max_rmse requires organism_column and scores the worst organism's
+    RMSE / max(population standard deviation, 0.1). Both early stopping and
+    candidate selection use this score. best_score_ is the raw metric value.
+    balance_organisms weights training rows by N / (K * organism_count),
+    computed separately on each fold's training subset and on all training
+    rows for the final refit. Validation metrics remain unweighted.
+    Organism labels are used for scoring/weighting; they are not added to features.
+    """
+    if metric not in ("r2", "max_rmse"):
+        raise ValueError("metric must be 'r2' or 'max_rmse'")
+    if metric == "max_rmse" and organism_column is None:
+        raise ValueError("organism_column must be provided for max_rmse")
+    if balance_organisms and organism_column is None:
+        raise ValueError("organism_column must be provided to balance organisms")
     labels = training_data[fold_column]
     if labels.isna().any():
         raise ValueError("Fold labels must not contain missing values")
     codes, unique_labels = pd.factorize(labels, sort=False)
+    if len(unique_labels) < 2:
+        raise ValueError("Cross-validation requires at least two nonmissing folds")
     folds = [
         (np.flatnonzero(codes != code), np.flatnonzero(codes == code))
         for code in range(len(unique_labels))
@@ -81,10 +105,43 @@ def fit_xgb_by_folds(
         dtype=np.float64,
     )
     target = training_data[output_column].to_numpy(dtype=np.float64)
+    organisms = (training_data[organism_column].to_numpy()
+                 if metric == "max_rmse" or balance_organisms else None)
     return _fit_xgb_with_folds(
         features, target, folds, phase_grids, n_jobs, random_state,
         normalize_features, normalizer_start, normalizer_end,
+        metric=metric, organisms=organisms, balance_organisms=balance_organisms,
     )
+
+
+def _pooled_max_rmse_cv(
+    params: dict,
+    prepared_folds: list[tuple[xgb.DMatrix, xgb.DMatrix]],
+    folds: list[tuple[np.ndarray, np.ndarray]],
+    target: np.ndarray,
+    organisms: np.ndarray,
+) -> tuple[float, int]:
+    """Advance folds together and stop on the pooled out-of-fold score.
+
+    Averaging fold scores would change max_rmse's group denominators and
+    worst-organism selection, so score the complete OOF vector each round.
+    """
+    boosters = [xgb.Booster(params, cache=[train, validation])
+                for train, validation in prepared_folds]
+    predictions = np.empty(len(target), dtype=np.float64)
+    best_score, best_round = np.inf, -1
+    for iteration in range(N_ESTIMATORS):
+        for booster, (train, validation), (_, indices) in zip(
+            boosters, prepared_folds, folds
+        ):
+            booster.update(train, iteration)
+            predictions[indices] = booster.predict(validation)
+        score = max_rmse(target, predictions, organisms)
+        if np.isfinite(score) and score < best_score:
+            best_score, best_round = score, iteration
+        if iteration - best_round >= EARLY_STOPPING_ROUNDS:
+            break
+    return best_score, best_round + 1
 
 
 def _fit_xgb_with_folds(
@@ -97,6 +154,9 @@ def _fit_xgb_with_folds(
     normalize_features: bool = False,
     normalizer_start: int | None = None,
     normalizer_end: int | None = None,
+    metric: Literal["r2", "max_rmse"] = "r2",
+    organisms: np.ndarray | None = None,
+    balance_organisms: bool = False,
 ) -> StagedSearchResult:
     """Shared staged tuning and full-data refit for both fold strategies."""
     expected = [set(grid) for grid in PHASE_GRIDS]
@@ -104,24 +164,39 @@ def _fit_xgb_with_folds(
         set(grid) != keys for grid, keys in zip(phase_grids, expected)
     ):
         raise ValueError("Provide exactly the four parameter groups in PHASE_GRIDS")
-    for fold, (_, validation_indices) in enumerate(folds, start=1):
-        validation_target = target[validation_indices]
-        if len(validation_target) < 2 or np.ptp(validation_target) == 0:
-            raise ValueError(
-                f"Fold {fold}: R² requires at least two validation rows "
-                "and a nonconstant target"
-            )
+    if metric not in ("r2", "max_rmse"):
+        raise ValueError("metric must be 'r2' or 'max_rmse'")
+    final_weights = None
+    if balance_organisms:
+        final_weights = organism_loss_weights(organisms).numpy()
+        if len(final_weights) != len(target):
+            raise ValueError("organisms and targets must have equal length")
+    if metric == "max_rmse":
+        # Validate labels/targets before allocating matrices or training.
+        max_rmse(target, target, organisms)
+    else:
+        for fold, (_, validation_indices) in enumerate(folds, start=1):
+            validation_target = target[validation_indices]
+            if len(validation_target) < 2 or np.ptp(validation_target) == 0:
+                raise ValueError(
+                    f"Fold {fold}: R² requires at least two validation rows "
+                    "and a nonconstant target"
+                )
     selected = slice(normalizer_start, normalizer_end)
-    normalized_folds = []
-    if normalize_features:
+    prepared_folds = []
+    if normalize_features or metric == "max_rmse" or balance_organisms:
         for train_indices, validation_indices in folds:
             train_features = features[train_indices].copy()
             validation_features = features[validation_indices].copy()
-            scaler = StandardScaler()
-            train_features[:, selected] = scaler.fit_transform(train_features[:, selected])
-            validation_features[:, selected] = scaler.transform(validation_features[:, selected])
-            normalized_folds.append((
-                xgb.DMatrix(train_features, label=target[train_indices], nthread=n_jobs),
+            if normalize_features:
+                scaler = StandardScaler()
+                train_features[:, selected] = scaler.fit_transform(train_features[:, selected])
+                validation_features[:, selected] = scaler.transform(validation_features[:, selected])
+            train_weights = (organism_loss_weights(organisms[train_indices]).numpy()
+                             if balance_organisms else None)
+            prepared_folds.append((
+                xgb.DMatrix(train_features, label=target[train_indices],
+                            weight=train_weights, nthread=n_jobs),
                 xgb.DMatrix(validation_features, label=target[validation_indices], nthread=n_jobs),
             ))
 
@@ -133,43 +208,53 @@ def _fit_xgb_with_folds(
         "gamma": 0.0, "reg_lambda": 1.0, "reg_alpha": 0.0,
     }
     records = []
+    maximize = metric == "r2"
+    score_column = "CV R2" if maximize else "CV max_rmse"
+    score_label = "R²" if maximize else "max_rmse"
     for phase, grid in enumerate(phase_grids, start=1):
         print(f"Starting phase {phase}")
-        best_r2 = -np.inf
+        best_score = -np.inf if maximize else np.inf
         best_candidate = None
         for candidate in tqdm(ParameterGrid(grid)):
             candidate_params = {**params, **candidate}
             # xgb.cv invokes fpreproc once per fold, in the supplied order.
-            prepared = iter(normalized_folds)
+            prepared = iter(prepared_folds)
 
             def preprocess_fold(train, validation, parameters):
                 train, validation = next(prepared)
                 return train, validation, parameters
 
-            history = xgb.cv(
-                params={**candidate_params, "nthread": n_jobs,
-                        "seed": random_state, "disable_default_eval_metric": 1},
-                dtrain=dtrain, folds=folds,
-                fpreproc=preprocess_fold if normalize_features else None,
-                num_boost_round=N_ESTIMATORS,
-                early_stopping_rounds=EARLY_STOPPING_ROUNDS,
-                custom_metric=r2_metric, maximize=True,
-                shuffle=False, seed=random_state, verbose_eval=False,
-            )
-            best_round = int(np.argmax(history["test-r2-mean"].to_numpy()))
-            r2 = float(history["test-r2-mean"].iloc[best_round])
+            cv_params = {**candidate_params, "nthread": n_jobs,
+                         "seed": random_state, "disable_default_eval_metric": 1}
+            if metric == "max_rmse":
+                score, n_estimators = _pooled_max_rmse_cv(
+                    cv_params, prepared_folds, folds, target, organisms,
+                )
+            else:
+                history = xgb.cv(
+                    params=cv_params, dtrain=dtrain, folds=folds,
+                    fpreproc=preprocess_fold if normalize_features or balance_organisms else None,
+                    num_boost_round=N_ESTIMATORS,
+                    early_stopping_rounds=EARLY_STOPPING_ROUNDS,
+                    custom_metric=r2_metric, maximize=True,
+                    shuffle=False, seed=random_state, verbose_eval=False,
+                )
+                best_round = int(np.argmax(history["test-r2-mean"].to_numpy()))
+                score = float(history["test-r2-mean"].iloc[best_round])
+                n_estimators = best_round + 1
             records.append({
                 "phase": phase, **candidate_params,
-                "n_estimators": best_round + 1, "CV R2": r2,
+                "n_estimators": n_estimators, score_column: score,
             })
-            if np.isfinite(r2) and r2 > best_r2:
-                best_r2 = r2
+            improved = score > best_score if maximize else score < best_score
+            if np.isfinite(score) and improved:
+                best_score = score
                 best_candidate = candidate_params
-                best_n_estimators = best_round + 1
+                best_n_estimators = n_estimators
         if best_candidate is None:
-            raise ValueError(f"Phase {phase} produced no finite CV R²")
+            raise ValueError(f"Phase {phase} produced no finite CV {score_label}")
         params = best_candidate
-        print(f"Phase {phase}: R²={best_r2:.4f}, "
+        print(f"Phase {phase}: {score_label}={best_score:.4f}, "
               f"n_estimators={best_n_estimators}, "
               f"parameters={ {key: params[key] for key in grid} }")
 
@@ -182,8 +267,8 @@ def _fit_xgb_with_folds(
     if normalize_features:
         final_scaler = StandardScaler()
         final_features[:, selected] = final_scaler.fit_transform(features[:, selected])
-    model.fit(final_features, target)
+    model.fit(final_features, target, sample_weight=final_weights)
     return StagedSearchResult(
-        model, best_params, best_r2, pd.DataFrame(records),
-        final_scaler, normalizer_start, normalizer_end,
+        model, best_params, best_score, pd.DataFrame(records),
+        final_scaler, normalizer_start, normalizer_end, metric, balance_organisms,
     )

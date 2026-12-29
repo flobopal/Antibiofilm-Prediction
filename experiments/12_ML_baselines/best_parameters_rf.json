@@ -1,0 +1,72 @@
+[
+ {
+  "rf__max_depth": 10,
+  "rf__max_features": "log2",
+  "rf__max_samples": 0.6,
+  "rf__min_samples_leaf": 5,
+  "rf__min_samples_split": 2
+ },
+ {
+  "rf__max_depth": 10,
+  "rf__max_features": 0.5,
+  "rf__max_samples": 0.8,
+  "rf__min_samples_leaf": 5,
+  "rf__min_samples_split": 2
+ },
+ {
+  "rf__max_depth": 20,
+  "rf__max_features": 0.1,
+  "rf__max_samples": 0.8,
+  "rf__min_samples_leaf": 1,
+  "rf__min_samples_split": 2
+ },
+ {
+  "rf__max_depth": 20,
+  "rf__max_features": "sqrt",
+  "rf__max_samples": 0.8,
+  "rf__min_samples_leaf": 5,
+  "rf__min_samples_split": 5
+ },
+ {
+  "rf__max_depth": 20,
+  "rf__max_features": 1.0,
+  "rf__max_samples": 0.8,
+  "rf__min_samples_leaf": 1,
+  "rf__min_samples_split": 10
+ },
+ {
+  "rf__max_depth": 10,
+  "rf__max_features": 0.1,
+  "rf__max_samples": 0.8,
+  "rf__min_samples_leaf": 10,
+  "rf__min_samples_split": 10
+ },
+ {
+  "rf__max_depth": 40,
+  "rf__max_features": "sqrt",
+  "rf__max_samples": 0.6,
+  "rf__min_samples_leaf": 10,
+  "rf__min_samples_split": 2
+ },
+ {
+  "rf__max_depth": 5,
+  "rf__max_features": "sqrt",
+  "rf__max_samples": 0.8,
+  "rf__min_samples_leaf": 1,
+  "rf__min_samples_split": 10
+ },
+ {
+  "rf__max_depth": 10,
+  "rf__max_features": "log2",
+  "rf__max_samples": 0.8,
+  "rf__min_samples_leaf": 2,
+  "rf__min_samples_split": 2
+ },
+ {
+  "rf__max_depth": 10,
+  "rf__max_features": "sqrt",
+  "rf__max_samples": 0.6,
+  "rf__min_samples_leaf": 1,
+  "rf__min_samples_split": 10
+ }
+]
